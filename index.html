@@ -1,0 +1,174 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Resilience by Design™ – Miro Builder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Miro Web SDK v2 -->
+    <script src="https://miro.com/app/static/sdk/v2/miro.js"></script>
+    <style>
+      body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; padding: 16px; }
+      .wrap { display: flex; gap: 12px; align-items: center; }
+      button { padding: 10px 14px; border: 0; border-radius: 10px; cursor: pointer; }
+      .primary { background:#2b6be4; color:white; }
+      .ghost { background:#f3f4f6; color:#111827; }
+      small { color:#6b7280; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <button class="primary" id="build">Build Resilience Architecture</button>
+      <button class="ghost" id="clean">Select & group outputs</button>
+    </div>
+    <small>Creates five frames (Environment, VSM, PACE2, Swiss Cheese → Bow-Tie, Adaptive Learning) with labels and connectors.</small>
+
+    <script>
+      // ---- Layout constants (positions in pixels on the infinite canvas)
+      const ORIGIN_Y = 0;
+      const GAP_X = 1600;          // horizontal spacing between frames
+      const FRAME_W = 1400;
+      const FRAME_H = 900;
+
+      // Colours (hex) for quick recognition
+      const COL = {
+        frameStroke: '#111827',
+        vsm: '#9ca3af',          // grey (structure)
+        pace: '#10b981',         // green (behaviour)
+        causal: '#ef4444',       // red (diagnostic/control)
+        capability: '#3b82f6',   // blue (capabilities)
+        capitals: '#d4a017',     // gold (resources)
+        learning: '#7c3aed',     // purple (development)
+        text: '#111827',
+      };
+
+      // Utility: create a frame with title
+      async function createFrame(x, y, title, color) {
+        return await miro.board.createFrame({
+          title,
+          x, y,
+          width: FRAME_W,
+          height: FRAME_H,
+          style: { fillColor: 'transparent', strokeColor: COL.frameStroke, strokeWidth: 3 },
+        });
+      }
+
+      // Utility: create text
+      async function createText(content, x, y, width = 600, color = COL.text, fontSize = 28) {
+        return await miro.board.createText({
+          content,
+          x, y,
+          width,
+          style: { fillColor: 'transparent', textColor: color, fontSize, textAlign: 'l', bold: false },
+        });
+      }
+
+      // Utility: create a labelled shape (rounded rectangle)
+      async function createShape(label, x, y, w = 380, h = 160, fill = '#ffffff', border = '#111827', fontSize = 26) {
+        return await miro.board.createShape({
+          content: label,
+          x, y, width: w, height: h,
+          style: { fillColor: fill, strokeColor: border, strokeWidth: 3, textColor: COL.text, fontSize, borderStyle: 'normal' },
+          shape: 'round_rectangle',
+        });
+      }
+
+      // Utility: connector
+      async function connect(src, tgt, color = COL.capability, arrows = 'end') {
+        return await miro.board.createConnector({
+          start: { item: src.id, position: { x: 0, y: 0 } },
+          end:   { item: tgt.id, position: { x: 0, y: 0 } },
+          style: { strokeColor: color, strokeWidth: 4, endStrokeCap: 'arrow' },
+        });
+      }
+
+      async function build() {
+        // Starting at current viewport centre
+        const viewport = await miro.board.viewport.get();
+        const startX = viewport.x + viewport.width/2 - (FRAME_W*2 + GAP_X*2)/2;
+        const y = ORIGIN_Y + viewport.y + 100;
+
+        // ---- FRAME 1: Environment & System Context (5 Capitals / 5Cs)
+        const f1 = await createFrame(startX, y, 'FRAME 1 – Environment & System Context', COL.capitals);
+        const env = await createShape('External Environment\n(Stressors, Policies, Market Volatility, Crises)', f1.x - FRAME_W/2 + 280, f1.y - 250, 520, 180, '#fff', COL.capitals);
+        const capitals = await createShape('5 Capitals\n• Natural • Human • Social • Manufactured • Financial', f1.x - 200, f1.y - 50, 520, 200, '#fff', COL.capitals);
+        const fiveCs = await createShape('5Cs Metrics Panel\nCharacteristics • Capability • Capacity • Connectivity • Consequences', f1.x + 350, f1.y - 70, 560, 220, '#fff', COL.capitals);
+        await createText('Purpose: Define boundaries, context, and inputs to resilience.', f1.x - 580, f1.y + 250, 1000, COL.capitals, 22);
+
+        // ---- FRAME 2: VSM (Structure)
+        const f2 = await createFrame(f1.x + FRAME_W/2 + GAP_X + FRAME_W/2, y, 'FRAME 2 – System Structure (Viable System Model, Beer)', COL.vsm);
+        const s1 = await createShape('S1 – Operations', f2.x - 500, f2.y - 120, 360, 140, '#f3f4f6', COL.vsm);
+        const s2 = await createShape('S2 – Coordination', f2.x - 90,  f2.y - 220, 360, 120, '#f3f4f6', COL.vsm);
+        const s3 = await createShape('S3 – Control',      f2.x - 90,  f2.y - 60,  360, 120, '#f3f4f6', COL.vsm);
+        const s4 = await createShape('S4 – Intelligence', f2.x - 90,  f2.y + 100, 360, 120, '#f3f4f6', COL.vsm);
+        const s5 = await createShape('S5 – Policy',       f2.x + 320, f2.y - 60,  360, 120, '#f3f4f6', COL.vsm);
+        await createText('Anatomy of the organisation: recursive, cybernetic structure.', f2.x - 620, f2.y + 260, 1100, COL.vsm, 22);
+
+        // Connect context → VSM (feedforward)
+        await connect(capitals, s4, COL.capability);
+        await connect(env, s4, COL.capability);
+        await connect(fiveCs, s3, COL.capability);
+
+        // ---- FRAME 3: Behavioural Dynamics (PACE2)
+        const f3 = await createFrame(f2.x + FRAME_W/2 + GAP_X + FRAME_W/2, y, 'FRAME 3 – Behavioural Dynamics (PACE2: 16 Conditions & Failure Modes)', COL.pace);
+        const paceGrid = await createShape('PACE2 Grid\nPurpose • Awareness • Coordination • Engagement\n(16 conditions & failure modes)', f3.x - 250, f3.y - 80, 700, 260, '#ecfdf5', COL.pace, 24);
+        const agentClusters = await createShape('Agent Groups / Teams\n(behavioural parameters per PACE2)', f3.x + 360, f3.y - 80, 460, 240, '#ecfdf5', COL.pace, 24);
+        await createText('Maps behavioural drift and alignment inside the VSM structure.', f3.x - 600, f3.y + 260, 1100, COL.pace, 22);
+
+        // VSM ↔ PACE2 (feedback)
+        await connect(s2, paceGrid, '#f59e0b'); // orange-ish (feedback)
+        await connect(s3, paceGrid, '#f59e0b');
+        await connect(paceGrid, s1, '#f59e0b');
+
+        // ---- FRAME 4: Causal Logic (Swiss Cheese → Bow-Tie)
+        const f4 = await createFrame(f3.x + FRAME_W/2 + GAP_X + FRAME_W/2, y, 'FRAME 4 – Causal Logic (Swiss Cheese → Bow-Tie + Sufficient Causes)', COL.causal);
+        const swiss = await createShape('Swiss Cheese (Defences)\nPolicy • Process • People • Technology\n(holes = latent weaknesses)', f4.x - 440, f4.y - 120, 560, 220, '#fee2e2', COL.causal, 24);
+        const topEvent = await createShape('Top Event\n(Loss of Control)', f4.x + 10, f4.y - 120, 260, 120, '#ffffff', COL.causal, 24);
+        const bowLeft = await createShape('Threats → Preventive Controls', f4.x - 260, f4.y + 140, 460, 140, '#fee2e2', COL.causal, 24);
+        const bowRight = await createShape('Consequences → Mitigations',   f4.x + 260, f4.y + 140, 460, 140, '#fee2e2', COL.causal, 24);
+        const inus = await createText('Sufficient Cause Maps (INUS / Equifinality)\nA+B+C ⇒ Failure; D+E ⇒ Resilience', f4.x - 560, f4.y + 300, 1200, COL.causal, 22);
+
+        await connect(paceGrid, swiss, COL.causal);
+        await connect(swiss, topEvent, COL.causal);
+        await connect(topEvent, bowLeft, COL.causal);
+        await connect(topEvent, bowRight, COL.causal);
+
+        // ---- FRAME 5: Adaptive Learning & Development
+        const f5 = await createFrame(f4.x + FRAME_W/2 + GAP_X + FRAME_W/2, y, 'FRAME 5 – Adaptive Learning & Development (Dynamic Capabilities + PACE Learning)', COL.learning);
+        const dyn = await createShape('Dynamic Capability Cycle\nAnticipate → Absorb → Assimilate → Adapt', f5.x - 300, f5.y - 120, 600, 180, '#ede9fe', COL.learning, 24);
+        const learn = await createShape('Leadership Learning Loop\nReflection → Experimentation → Application → Integration', f5.x - 300, f5.y + 80, 600, 180, '#ede9fe', COL.learning, 24);
+        const dash = await createShape('Resilience Dashboard (5Cs)\nCharacteristics • Capability • Capacity • Connectivity • Consequences', f5.x + 420, f5.y - 40, 520, 220, '#ede9fe', COL.learning, 24);
+
+        await connect(bowRight, dyn, COL.capability);
+        await connect(dyn, learn, COL.capability);
+        await connect(learn, dash, COL.capability);
+
+        // Close the loop back to Environment
+        await connect(dash, env, '#f59e0b');
+
+        // Tagline
+        await createText('“When holes align, failure happens. When barriers align, resilience happens.”',
+          f3.x - 500, f3.y + FRAME_H/2 + 220, 1600, COL.text, 26);
+
+        // Select new items so user can group them
+        const created = await miro.board.getSelection();
+        await miro.board.selection.selectWidgets([]); // clear
+      }
+
+      async function groupAll() {
+        const items = await miro.board.get({ type: ['frame','shape','text','connector'] });
+        await miro.board.selection.selectWidgets(items.map(i => i.id));
+      }
+
+      document.getElementById('build').addEventListener('click', async () => {
+        try {
+          await miro.board.ui.on('icon:click', () => {}); // noop to ensure context
+          await build();
+        } catch (e) {
+          alert('Error building canvas: ' + e.message);
+        }
+      });
+
+      document.getElementById('clean').addEventListener('click', groupAll);
+    </script>
+  </body>
+</html>
